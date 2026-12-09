@@ -403,6 +403,8 @@ class App:
         r = tk.Menu(mb, tearoff=0)
         r.add_command(label="Symuluj", accelerator="F5", command=self.simulate)
         r.add_command(label="Uruchom na IBM...", accelerator="F6", command=self.run_ibm)
+        r.add_separator()
+        r.add_command(label="Stan konta IBM...", command=self.ibm_account)
         mb.add_cascade(label="Uruchom", menu=r)
         self.root.config(menu=mb)
         b = self.root.bind_all
@@ -434,6 +436,8 @@ class App:
         self.sim_btn.pack(side="left", padx=4)
         self.ibm_btn = ttk.Button(tb, text="⚛ Uruchom na IBM (F6)", command=self.run_ibm)
         self.ibm_btn.pack(side="left", padx=4)
+        self.acc_btn = ttk.Button(tb, text="Konto IBM", command=self.ibm_account)
+        self.acc_btn.pack(side="left", padx=4)
         self.progress = ttk.Progressbar(tb, mode="determinate", length=120)
         self.progress.pack(side="left", padx=8)
 
@@ -805,6 +809,7 @@ class App:
         self.busy = True
         self.sim_btn.state(["disabled"])
         self.ibm_btn.state(["disabled"])
+        self.acc_btn.state(["disabled"])
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
         self.status.config(text=label)
@@ -840,6 +845,17 @@ class App:
         self._start_worker("Wycena zadania na IBM...",
                            lambda: (qc, core.ibm_quote(qc, runs, shots, status)), kind="quote")
 
+    def ibm_account(self):
+        """Pokazuje, ile zostało na koncie IBM. Nic nie wysyła i nie zużywa RU."""
+        if self.busy:
+            return
+        if not core.APIKEY_FILE.exists():
+            messagebox.showerror(APP_NAME, f"Brak pliku z kluczem: {core.APIKEY_FILE}")
+            return
+        status = lambda s: self.q.put(("status", s))
+        self._start_worker("Pobieranie stanu konta IBM...",
+                           lambda: core.ibm_account(status), kind="account")
+
     def _confirm_ibm(self, qc, quote):
         """Krok 2: pokazuje wycenę i po potwierdzeniu wysyła zadanie."""
         self.status.config(text=f"Wycena: ~{quote['estimated_s']:.1f} s ≈ {quote['estimated_ru']:.3f} RU")
@@ -857,6 +873,7 @@ class App:
         self.busy = False
         self.sim_btn.state(["!disabled"])
         self.ibm_btn.state(["!disabled"])
+        self.acc_btn.state(["!disabled"])
         self.progress.stop()
         self.progress.configure(mode="determinate", value=0)
 
@@ -890,6 +907,10 @@ class App:
                 elif kind == "result":
                     self._finish_worker()
                     self.show_result(payload)
+                elif kind == "account":
+                    self._finish_worker()
+                    self.status.config(text=f"Konto IBM: zostało {payload['remaining_ru']} RU")
+                    messagebox.showinfo("Stan konta IBM", core.account_text(payload))
                 elif kind == "quote":
                     self._finish_worker()
                     self._confirm_ibm(*payload)

@@ -31,6 +31,7 @@
       <button role="menuitem" data-act="save-log">Pobierz log</button>
       <div class="menu-sep"></div>
       <button role="menuitem" data-act="key">Klucz API IBM…</button>
+      <button role="menuitem" data-act="account">Stan konta IBM…</button>
     </div>
   </div>
   <input type="file" id="open-input" accept=".qc,application/json" hidden>
@@ -159,6 +160,18 @@
     <div class="dlg-actions">
       <button class="btn ghost" value="cancel">Nie wysyłaj</button>
       <button class="btn primary" value="ok" id="quote-ok">Wyślij zadanie</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-account" aria-labelledby="account-title">
+  <form method="dialog">
+    <h2 id="account-title">Stan konta IBM</h2>
+    <div class="meter" id="account-meter" hidden><span></span></div>
+    <dl class="quote" id="account-body"></dl>
+    <p class="hint" id="account-note"></p>
+    <div class="dlg-actions">
+      <button class="btn primary" value="ok">Zamknij</button>
     </div>
   </form>
 </dialog>

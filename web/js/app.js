@@ -769,6 +769,53 @@ async function api(action, body) {
   return data;
 }
 
+// ---------- stan konta ----------
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmtRu = (v) => (v == null ? "?" : String(Number(v.toFixed(3))));
+async function accountDialog() {
+  if (state.busy) return;
+  if (!getKey() && !(await keyDialog())) { setStatus("Do sprawdzenia konta IBM potrzebny jest Twój klucz API."); return; }
+  const key = getKey();
+  setBusy(true, "Pobieranie stanu konta IBM. Łączenie zwykle trwa 15–30 s…");
+  LOG.info("Pobieranie stanu konta IBM...");
+  let a;
+  try {
+    a = await api("account", { apikey: key.apikey, instance: key.instance });
+  } catch (e) {
+    LOG.error(`Nie udało się pobrać stanu konta: ${e.message}`);
+    setStatus(`Nie udało się pobrać stanu konta: ${e.message}`);
+    setBusy(false);
+    return;
+  } finally { setBusy(false); }
+  LOG.info(`Konto IBM: zużyto ${fmtRu(a.consumed_ru)} RU, zostało ${fmtRu(a.remaining_ru)} RU z ${fmtRu(a.limit_ru)} RU`);
+  setStatus(a.remaining_ru != null ? `Konto IBM: zostało ${fmtRu(a.remaining_ru)} RU` : "Konto IBM: brak limitu");
+  const rows = [], add = (k, v, cls = "") => rows.push(`<dt>${k}</dt><dd class="${cls}">${v}</dd>`);
+  const meter = $("#account-meter");
+  if (a.remaining_ru != null) {
+    add("Zostało", `${a.remaining_s} s = ${fmtRu(a.remaining_ru)} RU`, "big");
+    add("Zużyte", `${a.consumed_s} s = ${fmtRu(a.consumed_ru)} RU`);
+    add("Limit", `${a.limit_s} s = ${fmtRu(a.limit_ru)} RU`);
+    const used = a.limit_ru ? Math.min(1, (a.consumed_ru || 0) / a.limit_ru) : 0;
+    meter.hidden = !a.limit_ru;
+    meter.classList.toggle("low", used > 0.8);
+    meter.firstElementChild.style.width = `${(used * 100).toFixed(1)}%`;
+    meter.setAttribute("aria-label", `Zużyto ${(used * 100).toFixed(0)}% limitu`);
+  } else {
+    meter.hidden = true;
+    add("Limit", "IBM nie podał limitu dla tej instancji");
+  }
+  add("Instancja", esc(`${a.instance || "?"}${a.plan ? ` (plan ${a.plan})` : ""}`));
+  if (a.period_start) add("Okres", `${a.period_start.slice(0, 10)} – ${(a.period_end || "").slice(0, 10)}`);
+  try {
+    const hist = JSON.parse(localStorage.getItem(LS.history) || "[]");
+    if (hist.length) add("Zadania z tej przeglądarki", `${hist.length}, razem ${fmtRu(hist.reduce((t, h) => t + (h.actual_ru || 0), 0))} RU`);
+  } catch { /* brak historii */ }
+  $("#account-body").innerHTML = rows.join("");
+  $("#account-note").textContent = (a.limit_reached ? "Limit wyczerpany: nowe zadania poczekają, aż zwolni się pula. " : "")
+    + "Plan Open liczy zużycie z ostatnich 28 dni, więc starsze zadania stopniowo wracają do puli. Sprawdzenie konta nie zużywa RU.";
+  await openDialog($("#dlg-account"));
+}
+
 // ---------- wycena ----------
 function usageCorrection() {
   try {
@@ -935,7 +982,7 @@ fileMenu.addEventListener("keydown", (e) => {
 const ACTIONS = {
   new: newCircuit, open: () => $("#open-input").click(), save: saveQc,
   "save-json": saveResultsJson, "save-csv": saveResultsCsv, "save-svg": () => saveChart("svg"),
-  "save-png": () => saveChart("png"), "save-log": saveLog, key: keyDialog,
+  "save-png": () => saveChart("png"), "save-log": saveLog, key: keyDialog, account: accountDialog,
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");

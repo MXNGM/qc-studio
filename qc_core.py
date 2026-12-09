@@ -475,6 +475,73 @@ def ibm_quote(qc, runs=10, shots=100, status=lambda s: None):
     return quote
 
 
+def ibm_account(status=lambda s: None):
+    """Stan konta IBM: zużycie i limit w bieżącym okresie. Nie zużywa RU."""
+    from qiskit_ibm_runtime import QiskitRuntimeService
+
+    token = json.loads(APIKEY_FILE.read_text(encoding="utf-8"))["apikey"]
+    status("Łączenie z IBM Quantum...")
+    LOG(Logtype.INFO, "Pobieranie stanu konta IBM...")
+    service = QiskitRuntimeService(channel="ibm_quantum_platform", token=token)
+    u = service.usage()
+    acc = account_info(service, u)
+    LOG(Logtype.INFO, f"Konto IBM: zużyto {acc['consumed_ru']} RU, zostało {acc['remaining_ru']} RU "
+                      f"z {acc['limit_ru']} RU")
+    return acc
+
+
+def account_info(service, u):
+    """Wspólne dla aplikacji i strony: wybiera z odpowiedzi IBM to, co pokazujemy."""
+    name = plan = None
+    try:
+        crn = service.active_instance()
+        for inst in service.instances():
+            if inst.get("crn") == crn:
+                name, plan = inst.get("name"), inst.get("plan")
+    except Exception:
+        pass
+    period = u.get("usage_period") or {}
+    return {
+        "instance": name, "plan": plan,
+        "consumed_s": u.get("usage_consumed_seconds"), "consumed_ru": u.get("usage_consumed_ru"),
+        "limit_s": u.get("usage_limit_seconds"), "limit_ru": u.get("usage_limit_ru"),
+        "remaining_s": u.get("usage_remaining_seconds"), "remaining_ru": u.get("usage_remaining_ru"),
+        "limit_reached": bool(u.get("usage_limit_reached")),
+        "period_start": period.get("start_time"), "period_end": period.get("end_time"),
+    }
+
+
+def _fmt_ru(v):
+    return "?" if v is None else f"{v:.3f}".rstrip("0").rstrip(".")
+
+
+def account_text(a):
+    lines = [f"Instancja: {a['instance'] or '?'}" + (f" (plan {a['plan']})" if a["plan"] else "")]
+    if a["remaining_ru"] is not None:
+        lines += ["",
+                  f"ZOSTAŁO: {a['remaining_s']} s = {_fmt_ru(a['remaining_ru'])} RU",
+                  f"Zużyte:  {a['consumed_s']} s = {_fmt_ru(a['consumed_ru'])} RU",
+                  f"Limit:   {a['limit_s']} s = {_fmt_ru(a['limit_ru'])} RU"]
+        if a["limit_ru"]:
+            pct = 100 * (a["consumed_ru"] or 0) / a["limit_ru"]
+            filled = round(pct / 5)
+            lines.append(f"[{'#' * filled}{'.' * (20 - filled)}] {pct:.0f}% zużyte")
+    else:
+        lines.append("IBM nie podał limitu dla tej instancji (płatny plan bez limitu?).")
+    if a["period_start"]:
+        lines += ["", f"Okres rozliczeniowy: {a['period_start'][:10]} – {(a['period_end'] or '')[:10]}",
+                  "Plan Open liczy ostatnie 28 dni: stare zużycie stopniowo wraca do puli."]
+    if a["limit_reached"]:
+        lines += ["", "!!! Limit wyczerpany. Nowe zadania poczekają do zwolnienia puli !!!"]
+    try:
+        hist = json.loads(USAGE_HISTORY.read_text(encoding="utf-8"))
+        ru = sum(h.get("actual_ru") or 0 for h in hist)
+        lines += ["", f"Zadania wysłane z tej aplikacji: {len(hist)}, razem {_fmt_ru(ru)} RU"]
+    except (OSError, ValueError):
+        pass
+    return "\n".join(lines)
+
+
 def quote_text(q):
     lines = [
         f"Komputer: {q['backend_name']} (w kolejce: {q['queue']} zadań)",

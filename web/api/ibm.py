@@ -3,7 +3,7 @@
 Klucz API przychodzi od użytkownika w każdym zapytaniu, jest używany tylko do
 połączenia z IBM i nigdzie nie jest zapisywany ani logowany.
 
-POST /api/ibm  {"action": "quote" | "submit" | "status", ...}
+POST /api/ibm  {"action": "quote" | "submit" | "status" | "account", ...}
 """
 
 import json
@@ -207,7 +207,31 @@ def action_status(body):
     return out
 
 
-ACTIONS = {"quote": action_quote, "submit": action_submit, "status": action_status}
+def action_account(body):
+    """Stan konta: zużycie i limit w bieżącym okresie. Nie zużywa RU."""
+    service = _service(body.get("apikey"), body.get("instance"))
+    u = service.usage()
+    name = plan = None
+    try:
+        crn = service.active_instance()
+        for inst in service.instances():
+            if inst.get("crn") == crn:
+                name, plan = inst.get("name"), inst.get("plan")
+    except Exception:
+        pass
+    period = u.get("usage_period") or {}
+    return {
+        "instance": name, "plan": plan,
+        "consumed_s": u.get("usage_consumed_seconds"), "consumed_ru": u.get("usage_consumed_ru"),
+        "limit_s": u.get("usage_limit_seconds"), "limit_ru": u.get("usage_limit_ru"),
+        "remaining_s": u.get("usage_remaining_seconds"), "remaining_ru": u.get("usage_remaining_ru"),
+        "limit_reached": bool(u.get("usage_limit_reached")),
+        "period_start": period.get("start_time"), "period_end": period.get("end_time"),
+    }
+
+
+ACTIONS = {"quote": action_quote, "submit": action_submit, "status": action_status,
+           "account": action_account}
 
 
 def handle(body):
@@ -245,7 +269,7 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
-        self._send(200, {"ok": True, "info": "POST z polem action: quote, submit albo status"})
+        self._send(200, {"ok": True, "info": "POST z polem action: quote, submit, status albo account"})
 
     def do_POST(self):
         try:

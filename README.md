@@ -16,6 +16,7 @@ Projekt ma dwie wersje, które używają tego samego formatu plików `.qc`:
 - Podgląd stanu na żywo podczas edycji.
 - Symulacja: wiele serii pomiarów, wykres każdej serii i sumy, porównanie z wartościami oczekiwanymi.
 - IBM Quantum: wycena zużycia (sekundy i RU) przed wysłaniem, wybór najmniej obciążonego komputera, pobranie rzeczywistego zużycia po zadaniu.
+- Stan konta IBM: ile sekund i RU zostało w bieżącym okresie, ile zużyto i jaki jest limit (sprawdzenie nie zużywa RU).
 - Zapis i wczytywanie obwodów `.qc`, zapis wyników (JSON, CSV), wykresów i logów.
 - Przykłady: stan Bella, GHZ, teleportacja, Deutsch-Jozsa, Grover dla 16, 64 i 128 pudełek.
 
