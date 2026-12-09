@@ -105,8 +105,16 @@
 <footer class="status">
   <span id="status" role="status">Gotowe.</span>
   <span class="busy" id="busy" hidden></span>
+  <a class="source-link" href="https://github.com/MXNGM/qc-studio" target="_blank" rel="noopener">Kod źródłowy</a>
   <button class="key-state" id="key-state" data-act="key">Klucz IBM: brak</button>
 </footer>
+
+<aside class="notice" id="notice" aria-labelledby="notice-title" hidden>
+  <h2 id="notice-title">QC Studio jest open source</h2>
+  <p>Cały kod strony i aplikacji na komputer jest publicznie dostępny na GitHubie: <a href="https://github.com/MXNGM/qc-studio" target="_blank" rel="noopener">github.com/MXNGM/qc-studio</a>.</p>
+  <p>Serwer nie zapisuje Twojego klucza API IBM. Używa go tylko do połączenia z IBM przy danym zapytaniu i nigdzie go nie loguje. Możesz to sprawdzić w pliku <a href="https://github.com/MXNGM/qc-studio/blob/main/web/api/ibm.py" target="_blank" rel="noopener">web/api/ibm.py</a>.</p>
+  <div class="notice-actions"><button class="btn primary" id="notice-ok">Rozumiem</button></div>
+</aside>
 
 <div class="ctx-menu" id="ctx-menu" role="menu" hidden></div>
 <div class="ghost-gate" id="ghost" aria-hidden="true" hidden></div>
@@ -134,7 +142,7 @@
     <label for="instance-input">Instancja (CRN), opcjonalnie</label>
     <input id="instance-input" autocomplete="off" spellcheck="false" placeholder="puste = darmowa instancja wybrana automatycznie">
     <label class="check"><input type="checkbox" id="key-remember"> Zapamiętaj w tej przeglądarce</label>
-    <p class="hint">Klucz trafia tylko do funkcji tej strony, która przekazuje go do IBM przy każdym zapytaniu. Serwer go nie zapisuje. Bez zaznaczenia powyżej zniknie po zamknięciu karty.</p>
+    <p class="hint">Klucz trafia tylko do funkcji tej strony, która przekazuje go do IBM przy każdym zapytaniu. Serwer go nie zapisuje (<a href="https://github.com/MXNGM/qc-studio/blob/main/web/api/ibm.py" target="_blank" rel="noopener">zobacz kod</a>). Bez zaznaczenia powyżej zniknie po zamknięciu karty.</p>
     <div class="dlg-actions">
       <button class="btn ghost" value="forget" id="key-forget">Usuń klucz</button>
       <button class="btn ghost" value="cancel" formnovalidate>Anuluj</button>

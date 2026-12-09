@@ -14,7 +14,7 @@ const PALETTE = [
   ["Sterowanie", [C.CONTROL, C.SWAP]],
 ];
 const DEFAULT_ANGLE = { Rx: "pi/2", Ry: "pi/2", Rz: "pi/2", P: "pi/4" };
-const LS = { current: "qcstudio.current", key: "qcstudio.key", history: "qcstudio.usageHistory", pending: "qcstudio.pendingJob" };
+const LS = { current: "qcstudio.current", key: "qcstudio.key", history: "qcstudio.usageHistory", pending: "qcstudio.pendingJob", notice: "qcstudio.noticeSeen" };
 
 const state = {
   n: 2, cols: [], mode: "visual", codeModified: false, appliedCode: "",
@@ -962,8 +962,22 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { schedulePreview(); if (state.last && currentTab === "tab-results") renderResults(); }, 120);
 });
 
+// ======================= powiadomienie: open source i klucz =======================
+function showNotice() {
+  let seen = false;
+  try { seen = localStorage.getItem(LS.notice) === "1"; } catch { /* brak pamięci */ }
+  if (seen) return;
+  const box = $("#notice");
+  box.hidden = false;
+  $("#notice-ok").addEventListener("click", () => {
+    box.hidden = true;
+    try { localStorage.setItem(LS.notice, "1"); } catch { /* brak pamięci */ }
+  }, { once: true });
+}
+
 // ======================= start =======================
 async function init() {
+  showNotice();
   buildPalette();
   drawPhaseWheel();
   updateKeyState();
