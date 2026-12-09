@@ -1,0 +1,13 @@
+# klucz IBM - NIGDY do repozytorium
+apikey.json
+
+# logi i pliki tymczasowe
+logs/
+__pycache__/
+*.pyc
+.claude/
+.vercel/
+
+# prywatne wyniki / obwody
+1.png
+d4 1000rolls.qc

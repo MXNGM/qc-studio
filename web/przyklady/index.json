@@ -1,0 +1,42 @@
+[
+ {
+  "file": "bell.qc",
+  "title": "Stan Bella (splątanie 2 kubitów)"
+ },
+ {
+  "file": "ghz.qc",
+  "title": "Stan GHZ (3 kubity)"
+ },
+ {
+  "file": "interferencja.qc",
+  "title": "Interferencja H, H"
+ },
+ {
+  "file": "losowe_liczby.qc",
+  "title": "Losowe liczby (3 kubity)"
+ },
+ {
+  "file": "deutsch_jozsa.qc",
+  "title": "Deutsch-Jozsa"
+ },
+ {
+  "file": "teleportacja.qc",
+  "title": "Teleportacja"
+ },
+ {
+  "file": "grover_16.qc",
+  "title": "Grover: 16 pudełek"
+ },
+ {
+  "file": "grover_64.qc",
+  "title": "Grover: 64 pudełka"
+ },
+ {
+  "file": "grover_128.qc",
+  "title": "Grover: 128 pudełek"
+ },
+ {
+  "file": "kod_bledy_50x.qc",
+  "title": "Kumulowanie błędów (kod)"
+ }
+]

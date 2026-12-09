@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QC Studio</title>
+<meta name="description" content="Edytor obwodów kwantowych w przeglądarce: układaj bramki myszką albo kodem Qiskit, symuluj i uruchamiaj na komputerach IBM własnym kluczem.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&family=STIX+Two+Text:wght@400;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="wordmark">QC Studio</span><span class="filename" id="filename">bez nazwy</span></div>
+
+  <div class="menu-wrap">
+    <button class="btn ghost" id="file-btn" aria-haspopup="menu" aria-expanded="false">Plik</button>
+    <div class="menu" id="file-menu" role="menu" hidden>
+      <button role="menuitem" data-act="new">Nowy obwód <kbd>Ctrl+Alt+N</kbd></button>
+      <button role="menuitem" data-act="open">Otwórz plik .qc… <kbd>Ctrl+O</kbd></button>
+      <button role="menuitem" data-act="save">Zapisz jako .qc <kbd>Ctrl+S</kbd></button>
+      <div class="menu-sep"></div>
+      <div class="menu-sub" id="examples-menu"><span class="menu-label">Przykłady</span></div>
+      <div class="menu-sep"></div>
+      <button role="menuitem" data-act="save-json">Zapisz wyniki (JSON)</button>
+      <button role="menuitem" data-act="save-csv">Zapisz wyniki (CSV do Excela)</button>
+      <button role="menuitem" data-act="save-svg">Zapisz wykres (SVG)</button>
+      <button role="menuitem" data-act="save-png">Zapisz wykres (PNG)</button>
+      <button role="menuitem" data-act="save-log">Pobierz log</button>
+      <div class="menu-sep"></div>
+      <button role="menuitem" data-act="key">Klucz API IBM…</button>
+    </div>
+  </div>
+  <input type="file" id="open-input" accept=".qc,application/json" hidden>
+
+  <div class="run-controls">
+    <label class="num">Kubity <input type="number" id="n-input" min="1" max="12" value="2"></label>
+    <label class="num">Serie <input type="number" id="runs-input" min="1" max="100" value="10"></label>
+    <label class="num">Pomiary na serię <input type="number" id="shots-input" min="1" max="100000" step="100" value="100"></label>
+    <button class="btn primary" id="sim-btn">Symuluj <kbd>F5</kbd></button>
+    <button class="btn" id="ibm-btn">Uruchom na IBM <kbd>F6</kbd></button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Widoki">
+  <button role="tab" id="tab-circuit" aria-controls="panel-circuit" aria-selected="true">Obwód</button>
+  <button role="tab" id="tab-code" aria-controls="panel-code" aria-selected="false" tabindex="-1">Kod</button>
+  <button role="tab" id="tab-results" aria-controls="panel-results" aria-selected="false" tabindex="-1">Wyniki</button>
+  <button role="tab" id="tab-logs" aria-controls="panel-logs" aria-selected="false" tabindex="-1">Logi</button>
+</nav>
+
+<main>
+  <section class="panel" id="panel-circuit" role="tabpanel" aria-labelledby="tab-circuit">
+    <div class="palette" id="palette" aria-label="Bramki"></div>
+    <p class="hint" id="editor-hint">Przeciągnij bramkę na kubit albo kliknij bramkę, a potem pole na siatce. Kropka steruje wszystkimi bramkami w swojej kolumnie. Bramka upuszczona poza siatką znika, prawy klik otwiera menu, dwuklik zmienia kąt obrotu.</p>
+    <div class="grid-scroll" id="grid-scroll">
+      <svg id="grid" role="application" aria-label="Siatka obwodu. Strzałki przesuwają kursor, Enter wstawia wybraną bramkę, Delete usuwa." tabindex="0"></svg>
+    </div>
+    <div class="state">
+      <div class="state-chart" id="preview"></div>
+      <figure class="phase-key" aria-label="Legenda faz">
+        <svg viewBox="-40 -40 80 80" width="76" height="76" id="phase-wheel" aria-hidden="true"></svg>
+        <figcaption>Kolor to faza amplitudy. Wysokość to szansa na wynik.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-code" role="tabpanel" aria-labelledby="tab-code" hidden>
+    <div class="code-bar">
+      <button class="btn primary" id="apply-code">Zastosuj kod <kbd>Ctrl+Enter</kbd></button>
+      <button class="btn ghost" id="regen-code">Odtwórz kod z obwodu</button>
+      <p class="hint inline">Kod musi utworzyć zmienną <code>qc</code>. Działa podzbiór Qiskit: bramki, pętle i zwykły Python.</p>
+    </div>
+    <div class="code-msg" id="code-msg" role="status" hidden></div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Kod obwodu w Pythonie"></textarea>
+  </section>
+
+  <section class="panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" hidden>
+    <div class="results">
+      <div class="results-chart" id="results-chart">
+        <p class="empty">Tu pojawią się wyniki. Naciśnij <strong>Symuluj</strong>, żeby zmierzyć obwód 10 razy po 100 pomiarów.</p>
+      </div>
+      <aside class="results-side">
+        <div class="side-actions">
+          <button class="btn ghost" data-act="save-json">Zapisz wyniki</button>
+          <button class="btn ghost" data-act="save-csv">CSV</button>
+          <button class="btn ghost" data-act="save-png">Wykres PNG</button>
+        </div>
+        <pre id="summary" class="summary"></pre>
+      </aside>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
+    <div class="code-bar">
+      <button class="btn ghost" data-act="save-log">Pobierz log</button>
+      <p class="hint inline">Log tej sesji. Przy pobraniu zapisuje się jako plik <code>.log</code>, tak jak w aplikacji na komputer.</p>
+    </div>
+    <ol class="logs" id="logs"></ol>
+  </section>
+</main>
+
+<footer class="status">
+  <span id="status" role="status">Gotowe.</span>
+  <span class="busy" id="busy" hidden></span>
+  <button class="key-state" id="key-state" data-act="key">Klucz IBM: brak</button>
+</footer>
+
+<div class="ctx-menu" id="ctx-menu" role="menu" hidden></div>
+<div class="ghost-gate" id="ghost" aria-hidden="true" hidden></div>
+
+<dialog id="dlg-angle" aria-labelledby="angle-title">
+  <form method="dialog">
+    <h2 id="angle-title">Kąt obrotu</h2>
+    <label for="angle-input" id="angle-label">Kąt</label>
+    <input id="angle-input" autocomplete="off" spellcheck="false">
+    <p class="hint">Na przykład pi/2, 3*pi/4 albo 0.5 (w radianach).</p>
+    <p class="field-error" id="angle-error" role="alert"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel" formnovalidate>Anuluj</button>
+      <button class="btn primary" value="ok" id="angle-ok">Ustaw kąt</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-key" aria-labelledby="key-title">
+  <form method="dialog">
+    <h2 id="key-title">Twój klucz API IBM</h2>
+    <p>Żeby uruchamiać obwody na prawdziwych komputerach kwantowych, potrzebujesz własnego, darmowego konta IBM Quantum. Klucz utworzysz w <a href="https://quantum.cloud.ibm.com/" target="_blank" rel="noopener">IBM Quantum Platform</a> (ikona profilu, sekcja API key).</p>
+    <label for="key-input">Klucz API</label>
+    <input id="key-input" type="password" autocomplete="off" spellcheck="false">
+    <label for="instance-input">Instancja (CRN), opcjonalnie</label>
+    <input id="instance-input" autocomplete="off" spellcheck="false" placeholder="puste = darmowa instancja wybrana automatycznie">
+    <label class="check"><input type="checkbox" id="key-remember"> Zapamiętaj w tej przeglądarce</label>
+    <p class="hint">Klucz trafia tylko do funkcji tej strony, która przekazuje go do IBM przy każdym zapytaniu. Serwer go nie zapisuje. Bez zaznaczenia powyżej zniknie po zamknięciu karty.</p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="forget" id="key-forget">Usuń klucz</button>
+      <button class="btn ghost" value="cancel" formnovalidate>Anuluj</button>
+      <button class="btn primary" value="ok">Zapisz klucz</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-quote" aria-labelledby="quote-title">
+  <form method="dialog">
+    <h2 id="quote-title">Wysłać na IBM?</h2>
+    <dl class="quote" id="quote-body"></dl>
+    <p class="quote-warn" id="quote-warn" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Nie wysyłaj</button>
+      <button class="btn primary" value="ok" id="quote-ok">Wyślij zadanie</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="dlg-actions" id="confirm-actions"></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
