@@ -2,6 +2,8 @@
 
 Edytor obwodów kwantowych: układasz bramki myszką (jak w Quirku) albo piszesz kod Qiskit, symulujesz obwód i uruchamiasz go na prawdziwych komputerach kwantowych IBM.
 
+**Wersja online: [qcstudio.hoppe.org.pl](https://qcstudio.hoppe.org.pl)**. Działa w przeglądarce bez instalacji. Do uruchomień na IBM potrzebny jest własny klucz API.
+
 Projekt ma dwie wersje, które używają tego samego formatu plików `.qc`:
 
 - **aplikacja na komputer** (Python + Tkinter) w głównym folderze,
@@ -41,7 +43,7 @@ Na IBM strona wysyła obwody **tylko z kluczem API wpisanym przez użytkownika**
 2. W polu **Root Directory** ustaw `web`.
 3. Kliknij **Deploy**. Vercel sam zainstaluje zależności z `web/requirements.txt` dla funkcji `api/ibm.py`.
 
-Funkcja potrzebuje ok. 300 MB miejsca (Qiskit z zależnościami), a limit Vercela dla Pythona to 500 MB. Czas działania funkcji jest ustawiony na 120 s w `web/vercel.json`. Łączenie z IBM trwa zwykle 20–40 s.
+Funkcja potrzebuje ok. 250 MB miejsca (Qiskit z zależnościami), a limit Vercela dla Pythona to 500 MB. Każde zapytanie liczy się w osobnym procesie, bo biblioteki natywne Qiskit nie znoszą ponownego użycia procesu przez Vercel. Czas działania funkcji jest ustawiony na 120 s w `web/vercel.json`.
 
 ### Lokalnie
 
