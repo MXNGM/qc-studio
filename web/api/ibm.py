@@ -8,8 +8,18 @@ POST /api/ibm  {"action": "quote" | "submit" | "status", ...}
 
 import json
 import math
+import os
 import re
+import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler
+
+# Biblioteki natywne Qiskit (Rust, BLAS) nie znoszą ponownego użycia procesu
+# przez środowisko Vercela (SIGSEGV przy drugim zapytaniu), więc każde zapytanie
+# liczy się w świeżym procesie potomnym, z jednym wątkiem.
+for _v in ("RAYON_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+CHILD_TIMEOUT_S = 110
 
 MAX_QUBITS = 12
 MAX_RUNS = 100
@@ -247,8 +257,34 @@ class handler(BaseHTTPRequestHandler):
                 raise ValueError
         except ValueError:
             return self._send(400, {"error": "zapytanie musi być w formacie JSON"})
-        code, data = handle(body)
+        code, data = handle_isolated(body)
         self._send(code, data)
 
     def log_message(self, fmt, *args):  # nie zapisujemy nic (zapytania zawierają klucz)
         pass
+
+
+def handle_isolated(body):
+    """Jak handle(), ale w osobnym procesie. Klucz idzie przez stdin, nie przez argumenty."""
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    try:
+        out = subprocess.run([sys.executable, os.path.abspath(__file__)],
+                             input=json.dumps(body).encode("utf-8"), capture_output=True,
+                             timeout=CHILD_TIMEOUT_S, env=env)
+    except subprocess.TimeoutExpired:
+        return 504, {"error": "IBM odpowiada zbyt długo. Spróbuj ponownie za chwilę."}
+    if out.returncode != 0:
+        return 500, {"error": f"Funkcja serwerowa przerwała pracę (kod {out.returncode}). Spróbuj ponownie."}
+    try:
+        last = out.stdout.decode("ascii", "replace").strip().splitlines()[-1]
+        code, data = json.loads(last)
+        return int(code), data
+    except (ValueError, TypeError, IndexError):
+        return 500, {"error": "Funkcja serwerowa zwróciła nieczytelną odpowiedź."}
+
+
+if __name__ == "__main__":  # proces potomny: zapytanie na stdin, [kod, odpowiedź] na stdout
+    _body = json.loads(sys.stdin.buffer.read() or b"{}")
+    _res = handle(_body if isinstance(_body, dict) else {})
+    sys.stdout.write(chr(10) + json.dumps(list(_res), ensure_ascii=True) + chr(10))
+    sys.stdout.flush()
