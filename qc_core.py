@@ -601,14 +601,17 @@ def plot_results(fig, res):
     fig.suptitle(title)
 
     if 2 ** n <= len(COLORS):
-        states = ["".join(b) for b in product("01", repeat=n)]
+        # od najczęstszego wyniku; kolor zostaje przypisany do stanu
+        states = sorted(("".join(b) for b in product("01", repeat=n)),
+                        key=lambda s: (-tot.get(s, 0), -probs.get(s, 0), s))
+        colors = [COLORS[int(s, 2)] for s in states]
         ax1, ax2 = fig.subplots(1, 2, gridspec_kw={"width_ratios": [3, 1]})
         x = np.arange(1, runs + 1)
         width = 0.8 / len(states)
         for i, s in enumerate(states):
             values = [r.get(s, 0) for r in res["counts"]]
             offset = (i - (len(states) - 1) / 2) * width
-            ax1.bar(x + offset, values, width * 0.9, color=COLORS[i], label=f"|{s}⟩")
+            ax1.bar(x + offset, values, width * 0.9, color=colors[i], label=f"|{s}⟩")
             exp = probs.get(s, 0) * shots
             if exp > 0:
                 ax1.axhline(exp, color="#666666", linestyle="--", linewidth=1)
@@ -618,7 +621,7 @@ def plot_results(fig, res):
         ax1.set_title("Wyniki w każdej serii")
         ax1.legend(frameon=False, fontsize=8)
         totals_l = [tot.get(s, 0) for s in states]
-        ax2.bar(states, totals_l, color=COLORS[:len(states)], width=0.6)
+        ax2.bar(states, totals_l, color=colors, width=0.6)
         for s, t in zip(states, totals_l):
             ax2.text(s, t, str(t), ha="center", va="bottom", color="#191919", fontsize=8)
         ax2.set_title(f"Suma ({runs * shots} pomiarów)")

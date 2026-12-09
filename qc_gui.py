@@ -645,15 +645,16 @@ class App:
             if n > 16:
                 raise ValueError("podgląd dla maks. 16 kubitów")
             probs = Statevector(qc).probabilities()
+            # od najbardziej prawdopodobnego; przy remisie w kolejności stanów
+            order = sorted(range(len(probs)), key=lambda i: (-round(probs[i], 12), i))
             if n <= 5:
-                labels = [format(i, f"0{n}b") for i in range(2 ** n)]
-                ax.bar(range(len(probs)), probs, color=core.COLORS[0])
-                ax.set_xticks(range(len(probs)), labels, rotation=90 if n >= 4 else 0,
+                labels = [format(i, f"0{n}b") for i in order]
+                ax.bar(range(len(order)), [probs[i] for i in order], color=core.COLORS[0])
+                ax.set_xticks(range(len(order)), labels, rotation=90 if n >= 4 else 0,
                               fontsize=7 if n >= 4 else 9, family="monospace")
                 ax.set_title(f"Prawdopodobieństwa stanów |q{n - 1}…q0⟩ (podgląd na żywo, bez szumu)", fontsize=9)
             else:
-                top = sorted(range(len(probs)), key=lambda i: -probs[i])[:16]
-                top = sorted(top)
+                top = order[:16]
                 ax.bar(range(len(top)), [probs[i] for i in top], color=core.COLORS[0])
                 ax.set_xticks(range(len(top)), [format(i, f"0{n}b") for i in top],
                               rotation=90, fontsize=7, family="monospace")

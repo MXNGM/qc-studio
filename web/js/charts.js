@@ -35,8 +35,10 @@ export function previewSvg(n, sv, probs, width, height) {
   const narrow = width < 560;
   let title = narrow ? `Stan |q${n - 1}…q0⟩: szansa i faza`
                      : `Stan po obwodzie: prawdopodobieństwo i faza każdej amplitudy |q${n - 1}…q0⟩`;
+  // od najbardziej prawdopodobnego; przy remisie w kolejności stanów
+  idx.sort((a, b) => (Math.abs(probs[b] - probs[a]) > 1e-12 ? probs[b] - probs[a] : a - b));
   if (N > 32) {
-    idx = idx.sort((a, b) => probs[b] - probs[a]).slice(0, 32).sort((a, b) => a - b);
+    idx = idx.slice(0, 32);
     title = narrow ? `32 z ${N} stanów |q${n - 1}…q0⟩` : `32 najbardziej prawdopodobne z ${N} stanów |q${n - 1}…q0⟩`;
   }
   const L = 40, R = 12, T = 30, B = n >= 4 ? 64 : 34;
@@ -76,7 +78,10 @@ export function resultsSvg(res, width, height) {
   s += `<text x="16" y="22" class="chart-title">${esc(title)}</text>`;
 
   if (2 ** n <= COLORS.length) {
-    const states = [...Array(2 ** n).keys()].map((i) => bits(i, n));
+    // od najczęstszego wyniku; kolor zostaje przypisany do stanu
+    const states = [...Array(2 ** n).keys()].map((i) => bits(i, n))
+      .sort((a, b) => (tot[b] || 0) - (tot[a] || 0) || (exp[b] || 0) - (exp[a] || 0) || (a < b ? -1 : 1));
+    const col = (st) => COLORS[parseInt(st, 2)];
     const gap = 36, L = 48, T = 64, B = 72;
     const w1 = (width - L - gap - 40) * 0.72, w2 = width - L - gap - 40 - w1;
     const h = height - T - B;
@@ -88,7 +93,7 @@ export function resultsSvg(res, width, height) {
     res.counts.forEach((c, r) => {
       states.forEach((st, i) => {
         const v = c[st] || 0, bh = (v / max1) * h;
-        s += `<rect x="${L + r * gw + gw * 0.1 + i * bw}" y="${T + h - bh}" width="${bw * 0.9}" height="${bh}" fill="${COLORS[i]}"><title>seria ${r + 1}, |${st}⟩: ${v}</title></rect>`;
+        s += `<rect x="${L + r * gw + gw * 0.1 + i * bw}" y="${T + h - bh}" width="${bw * 0.9}" height="${bh}" fill="${col(st)}"><title>seria ${r + 1}, |${st}⟩: ${v}</title></rect>`;
       });
       s += `<text x="${L + r * gw + gw / 2}" y="${T + h + 16}" text-anchor="middle" class="tick">${r + 1}</text>`;
     });
@@ -100,7 +105,7 @@ export function resultsSvg(res, width, height) {
     // legenda
     states.forEach((st, i) => {
       const lx = L + i * (n * 8 + 36);
-      s += `<rect x="${lx}" y="${T + h + 47}" width="10" height="10" fill="${COLORS[i]}"/>`
+      s += `<rect x="${lx}" y="${T + h + 47}" width="10" height="10" fill="${col(st)}"/>`
          + `<text x="${lx + 14}" y="${T + h + 56}" class="bit">|${st}⟩</text>`;
     });
     // suma
@@ -110,7 +115,7 @@ export function resultsSvg(res, width, height) {
     const sw = w2 / states.length;
     states.forEach((st, i) => {
       const v = tot[st] || 0, bh = (v / max2) * h, x = x2 + i * sw + sw * 0.18;
-      s += `<rect x="${x}" y="${T + h - bh}" width="${sw * 0.64}" height="${bh}" fill="${COLORS[i]}"><title>|${st}⟩: ${v}</title></rect>`;
+      s += `<rect x="${x}" y="${T + h - bh}" width="${sw * 0.64}" height="${bh}" fill="${col(st)}"><title>|${st}⟩: ${v}</title></rect>`;
       s += `<text x="${x + sw * 0.32}" y="${T + h - bh - 4}" text-anchor="middle" class="tick">${v}</text>`;
       s += `<text class="bit" ${n === 3 ? `transform="translate(${x + sw * 0.32 + 4} ${T + h + 8}) rotate(-90)" text-anchor="end"` : `x="${x + sw * 0.32}" y="${T + h + 16}" text-anchor="middle"`}>${st}</text>`;
     });
